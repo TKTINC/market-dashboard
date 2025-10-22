@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Market Update Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .header h1 {
+            color: #2d3748;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .last-updated {
+            color: #718096;
+            font-size: 0.95em;
+        }
+
+        .refresh-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            margin-top: 15px;
+            transition: all 0.3s;
+        }
+
+        .refresh-btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+
+        .refresh-btn:disabled {
+            background: #a0aec0;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #2d3748;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .market-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin: 8px 0;
+            background: #f7fafc;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .market-item:hover {
+            background: #edf2f7;
+            transform: translateX(5px);
+        }
+
+        .market-name {
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        .market-value {
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .positive {
+            color: #48bb78;
+        }
+
+        .negative {
+            color: #f56565;
+        }
+
+        .neutral {
+            color: #718096;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #718096;
+            font-size: 1.2em;
+        }
+
+        .error {
+            background: #fed7d7;
+            color: #c53030;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-size: 0.9em;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .badge.up {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .badge.down {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+
+        .section-header {
+            font-size: 0.9em;
+            color: #718096;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 15px 0 10px 0;
+            font-weight: 600;
+        }
+
+        .info-message {
+            background: #c6f6d5;
+            color: #22543d;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-size: 0.9em;
+        }
+
+        .warning-message {
+            background: #feebc8;
+            color: #7c2d12;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+
+            .header h1 {
+                font-size: 1.8em;
+            }
+            
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .market-item {
+                padding: 10px;
+            }
+
+            .market-name {
+                font-size: 0.9em;
+            }
+
+            .market-value {
+                font-size: 1em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Daily Market Update</h1>
+            <div class="last-updated">Last Updated: <span id="lastUpdate">Loading...</span></div>
+            <button class="refresh-btn" id="refreshBtn" onclick="loadAllMarketData()">🔄 Refresh Data</button>
+            <div class="info-message" style="margin-top: 15px;">
+                ✅ <strong>Live Data Active:</strong> US Stocks (Finnhub) • US Indices via ETFs (SPY, DIA, QQQ, IWM) • Cryptocurrency (CoinGecko)
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- US Markets -->
+            <div class="card">
+                <h2>🇺🇸 US Markets</h2>
+                <div id="us-markets">
+                    <div class="loading">Loading US market data...</div>
+                </div>
+            </div>
+
+            <!-- Indian Markets -->
+            <div class="card">
+                <h2>🇮🇳 Indian Markets</h2>
+                <div id="india-markets">
+                    <div class="loading">Loading Indian market data...</div>
+                </div>
+            </div>
+
+            <!-- Cryptocurrency -->
+            <div class="card">
+                <h2>₿ Cryptocurrency</h2>
+                <div id="crypto-markets">
+                    <div class="loading">Loading crypto data...</div>
+                </div>
+            </div>
+
+            <!-- Gold & Commodities -->
+            <div class="card">
+                <h2>🥇 Commodities</h2>
+                <div id="gold-markets">
+                    <div class="loading">Loading commodity data...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API Configuration
+        const FINNHUB_API_KEY = 'd3scdqhr01qs1aps70pgd3scdqhr01qs1aps70q0';
+        let isLoading = false;
+
+        // Update timestamp
+        function updateTimestamp() {
+            const now = new Date();
+            document.getElementById('lastUpdate').textContent = now.toLocaleString();
+        }
+
+        // Format number with commas
+        function formatNumber(num, decimals = 2) {
+            if (num === null || num === undefined || isNaN(num)) return 'N/A';
+            return new Intl.NumberFormat('en-US', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            }).format(num);
+        }
+
+        // Create market item HTML
+        function createMarketItem(name, value, change, changePercent, decimals = 2) {
+            if (value === null || value === undefined) {
+                return `
+                    <div class="market-item">
+                        <div class="market-name">${name}</div>
+                        <div class="neutral">Data unavailable</div>
+                    </div>
+                `;
+            }
+
+            const isPositive = change >= 0;
+            const changeClass = isPositive ? 'positive' : 'negative';
+            const badge = isPositive ? 'up' : 'down';
+            const arrow = isPositive ? '▲' : '▼';
+            
+            return `
+                <div class="market-item">
+                    <div class="market-name">${name}</div>
+                    <div>
+                        <span class="market-value">${formatNumber(value, decimals)}</span>
+                        <span class="badge ${badge}">${arrow} ${Math.abs(changePercent).toFixed(2)}%</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Fetch with timeout
+        async function fetchWithTimeout(url, timeout = 10000) {
+            return Promise.race([
+                fetch(url),
+                new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('Request timeout')), timeout)
+                )
+            ]);
+        }
+
+        // Load US Markets using Finnhub API
+        async function loadUSMarkets() {
+            const container = document.getElementById('us-markets');
+            try {
+                let html = '<div class="section-header">Major Indices</div>';
+                
+                // Major US indices (using ETFs that track them since Finnhub doesn't provide index data)
+                const indices = [
+                    { symbol: 'SPY', name: 'S&P 500 (SPY)' },
+                    { symbol: 'DIA', name: 'Dow Jones (DIA)' },
+                    { symbol: 'QQQ', name: 'NASDAQ (QQQ)' },
+                    { symbol: 'IWM', name: 'Russell 2000 (IWM)' }
+                ];
+
+                // Fetch index data
+                const indexPromises = indices.map(async (index) => {
+                    try {
+                        const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(index.symbol)}&token=${FINNHUB_API_KEY}`;
+                        const response = await fetchWithTimeout(url);
+                        const data = await response.json();
+                        
+                        if (data.c && data.pc) {
+                            const currentPrice = data.c;
+                            const previousClose = data.pc;
+                            const change = currentPrice - previousClose;
+                            const changePercent = (change / previousClose) * 100;
+                            
+                            return {
+                                name: index.name,
+                                value: currentPrice,
+                                change: change,
+                                changePercent: changePercent
+                            };
+                        }
+                        return null;
+                    } catch (error) {
+                        console.error(`Error fetching ${index.symbol}:`, error);
+                        return null;
+                    }
+                });
+
+                const indexResults = await Promise.all(indexPromises);
+                indexResults.filter(r => r !== null).forEach(item => {
+                    html += createMarketItem(item.name, item.value, item.change, item.changePercent);
+                });
+
+                html += '<div class="section-header">Major Stocks (LIVE)</div>';
+                
+                // Top stocks
+                const stocks = [
+                    { symbol: 'AAPL', name: 'Apple' },
+                    { symbol: 'MSFT', name: 'Microsoft' },
+                    { symbol: 'NVDA', name: 'NVIDIA' },
+                    { symbol: 'TSLA', name: 'Tesla' },
+                    { symbol: 'GOOGL', name: 'Google' },
+                    { symbol: 'AMZN', name: 'Amazon' }
+                ];
+
+                const stockPromises = stocks.map(async (stock) => {
+                    try {
+                        const url = `https://finnhub.io/api/v1/quote?symbol=${stock.symbol}&token=${FINNHUB_API_KEY}`;
+                        const response = await fetchWithTimeout(url);
+                        const data = await response.json();
+                        
+                        if (data.c && data.pc) {
+                            const currentPrice = data.c;
+                            const previousClose = data.pc;
+                            const change = currentPrice - previousClose;
+                            const changePercent = (change / previousClose) * 100;
+                            
+                            return {
+                                name: `${stock.name} (${stock.symbol})`,
+                                value: currentPrice,
+                                change: change,
+                                changePercent: changePercent
+                            };
+                        }
+                        return null;
+                    } catch (error) {
+                        console.error(`Error fetching ${stock.symbol}:`, error);
+                        return null;
+                    }
+                });
+
+                const stockResults = await Promise.all(stockPromises);
+                stockResults.filter(r => r !== null).forEach(item => {
+                    html += createMarketItem(item.name, item.value, item.change, item.changePercent);
+                });
+
+                html += '<div class="info-message">✅ Live data from Finnhub API</div>';
+                container.innerHTML = html;
+            } catch (error) {
+                container.innerHTML = '<div class="error">Error loading US market data: ' + error.message + '</div>';
+                console.error('US Markets Error:', error);
+            }
+        }
+
+        // Load Indian Markets - Using demonstration data
+        async function loadIndianMarkets() {
+            const container = document.getElementById('india-markets');
+            try {
+                let html = '<div class="section-header">Major Indices</div>';
+                
+                const indices = [
+                    { name: 'Nifty 50', value: 24586.70, change: -89.40, changePercent: -0.36 },
+                    { name: 'Sensex', value: 80684.45, change: -318.76, changePercent: -0.39 },
+                    { name: 'Bank Nifty', value: 51234.60, change: 156.30, changePercent: 0.31 }
+                ];
+
+                indices.forEach(item => {
+                    html += createMarketItem(item.name, item.value, item.change, item.changePercent);
+                });
+
+                html += '<div class="section-header">Top Stocks</div>';
+                const stocks = [
+                    { name: 'Reliance', value: 2834.50, change: -12.80, changePercent: -0.45 },
+                    { name: 'TCS', value: 3921.75, change: 45.20, changePercent: 1.17 },
+                    { name: 'Infosys', value: 1687.30, change: 18.45, changePercent: 1.11 },
+                    { name: 'HDFC Bank', value: 1756.90, change: -8.60, changePercent: -0.49 }
+                ];
+
+                stocks.forEach(item => {
+                    html += createMarketItem(item.name, item.value, item.change, item.changePercent);
+                });
+
+                container.innerHTML = html;
+            } catch (error) {
+                container.innerHTML = '<div class="error">Error loading Indian market data: ' + error.message + '</div>';
+                console.error('Indian Markets Error:', error);
+            }
+        }
+
+        // Load Crypto Markets using CoinGecko API
+        async function loadCryptoMarkets() {
+            const container = document.getElementById('crypto-markets');
+            try {
+                let html = '<div class="section-header">Major Cryptocurrencies (LIVE)</div>';
+                
+                const url = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=10&page=1&sparkline=false&price_change_percentage=24h';
+                const response = await fetchWithTimeout(url, 15000);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data && data.length > 0) {
+                    data.slice(0, 8).forEach(coin => {
+                        const decimals = coin.current_price < 1 ? 4 : 2;
+                        const item = {
+                            name: `${coin.name} (${coin.symbol.toUpperCase()})`,
+                            value: coin.current_price,
+                            change: coin.price_change_24h || 0,
+                            changePercent: coin.price_change_percentage_24h || 0
+                        };
+                        html += createMarketItem(item.name, item.value, item.change, item.changePercent, decimals);
+                    });
+                    html += '<div class="info-message">✅ Live data from CoinGecko API</div>';
+                } else {
+                    html += '<div class="error">No crypto data available</div>';
+                }
+
+                container.innerHTML = html;
+            } catch (error) {
+                container.innerHTML = '<div class="error">Error loading crypto data: ' + error.message + '<br><small>CoinGecko may be rate-limited. Try again in a minute.</small></div>';
+                console.error('Crypto Markets Error:', error);
+            }
+        }
+
+        // Load Gold & Commodities - Using demonstration data
+        async function loadGoldMarkets() {
+            const container = document.getElementById('gold-markets');
+            try {
+                let html = '<div class="section-header">Precious Metals</div>';
+                
+                const metals = [
+                    { name: 'Gold (oz)', value: 2678.50, change: 12.30, changePercent: 0.46 },
+                    { name: 'Silver (oz)', value: 31.45, change: -0.23, changePercent: -0.73 },
+                    { name: 'Platinum (oz)', value: 982.40, change: 5.60, changePercent: 0.57 },
+                    { name: 'Palladium (oz)', value: 1034.20, change: -8.90, changePercent: -0.85 }
+                ];
+
+                metals.forEach(item => {
+                    html += createMarketItem(item.name, item.value, item.change, item.changePercent);
+                });
+
+                html += '<div class="section-header">Energy</div>';
+                const energy = [
+                    { name: 'Crude Oil (WTI)', value: 71.78, change: -0.45, changePercent: -0.62 },
+                    { name: 'Natural Gas', value: 2.93, change: 0.08, changePercent: 2.81 }
+                ];
+
+                energy.forEach(item => {
+                    html += createMarketItem(item.name, item.value, item.change, item.changePercent);
+                });
+
+                container.innerHTML = html;
+            } catch (error) {
+                container.innerHTML = '<div class="error">Error loading commodity data: ' + error.message + '</div>';
+                console.error('Gold Markets Error:', error);
+            }
+        }
+
+        // Load all market data
+        async function loadAllMarketData() {
+            if (isLoading) return;
+            
+            isLoading = true;
+            const btn = document.getElementById('refreshBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ Loading...';
+            
+            updateTimestamp();
+            
+            try {
+                await Promise.all([
+                    loadUSMarkets(),
+                    loadIndianMarkets(),
+                    loadCryptoMarkets(),
+                    loadGoldMarkets()
+                ]);
+            } finally {
+                isLoading = false;
+                btn.disabled = false;
+                btn.textContent = '🔄 Refresh Data';
+            }
+        }
+
+        // Initial load
+        loadAllMarketData();
+
+        // Auto-refresh every 5 minutes
+        setInterval(loadAllMarketData, 300000);
+    </script>
+</body>
+</html>
